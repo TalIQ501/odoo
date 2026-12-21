@@ -195,6 +195,11 @@ class StockPicking(models.Model):
         'unique(name, company_id)',
         'Reference must be unique per company!',
     )
+
+    gate_pass_no = fields.Char(string="Gate Pass No", copy=False, tracking=True)
+    vehicle_no = fields.Char(string="Vehicle No", copy=False, tracking=True)
+    driver_name = fields.Char(string="Driver Name", copy=False, tracking=True)
+
     validate_button_style = fields.Selection([
         ('primary', 'Primary'),
         ('secondary', 'Secondary'),
@@ -1209,6 +1214,21 @@ class StockPicking(models.Model):
         self.move_ids._do_unreserve()
 
     def button_validate(self):
+        self = self.filtered(lambda p: p.state != 'done')
+        for picking in self.filtered(lambda p: p.picking_type_code in ("incoming", "outgoing")):
+            missing = [
+                label for label, value in (
+                    (self.env._("Gate Pass No"), picking.gate_pass_no),
+                    (self.env._("Vehicle No"), picking.vehicle_no),
+                    (self.env._("Driver Name"), picking.driver_name),
+                ) if not value
+            ]
+            if missing:
+                raise UserError(self.env._(
+                    "Cannot validate %(name)s. Please fill in: %(fields)s",
+                    name=picking.name, fields=", ".join(missing)))
+
+
         self = self.filtered(lambda p: p.state != 'done')
         draft_picking = self.filtered(lambda p: p.state == 'draft')
         res = draft_picking.with_context(to_validate=True).action_confirm()
