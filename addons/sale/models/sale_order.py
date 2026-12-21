@@ -30,6 +30,23 @@ SALE_ORDER_STATE = [
     ("cancel", "Cancelled"),
 ]
 
+DELIVERY_PRIORITY = [
+    ("low", "Low"),
+    ("normal", "Normal"),
+    ("high", "High"),
+    ("urgent", "Urgent"),
+]
+
+CUSTOMER_REF_TYPE = [
+    ("po", "Purchase Order"),
+    ("contract", "Contract"),
+    ("email", "Email"),
+    ("verbal", "Verbal"),
+    ("other", "Other"),
+]
+
+DISCOUNT_APPROVAL_LIMIT = 10.0
+
 
 class SaleOrder(models.Model):
     _name = "sale.order"
@@ -103,6 +120,34 @@ class SaleOrder(models.Model):
     has_archived_products = fields.Boolean(compute="_compute_has_archived_products")
 
     client_order_ref = fields.Char(string="Customer Reference", copy=False)
+    delivery_priority = fields.Selection(
+        selection=DELIVERY_PRIORITY, string="Delivery Priority",
+        default="normal", tracking=True,
+    )
+    customer_ref_type = fields.Selection(
+        selection=CUSTOMER_REF_TYPE, string="Customer Reference Type", tracking=True,
+    )
+    discount_approval_state = fields.Selection(
+        selection=[
+            ("none", "Not Requested"),
+            ("to_approve", "Waiting Approval"),
+            ("approved", "Approved"),
+        ],
+        string="Discount Approval", default="none", copy=False, readonly=True, tracking=True,
+    )
+    needs_discount_approval = fields.Boolean(compute="_compute_needs_discount_approval")
+    credit_limit_exceeded = fields.Boolean(compute="_compute_credit_limit_exceeded")
+    credit_approval_state = fields.Selection(
+        selection=[
+            ("none", "Not Requested"),
+            ("to_approve", "Waiting Approval"),
+            ("approved", "Approved"),
+        ],
+        string="Credit Approval", default="none", copy=False, readonly=True, tracking=True,
+    )
+    credit_approved_amount = fields.Monetary(copy=False, readonly=True)
+    credit_approved_partner_id = fields.Many2one("res.partner", copy=False, readonly=True)
+    credit_approval_valid = fields.Boolean(compute="_compute_credit_approval_valid")
     create_date = fields.Datetime(  # Override of default create_date field from ORM
         string="Creation Date", index=True, readonly=True
     )
@@ -1501,9 +1546,57 @@ class SaleOrder(models.Model):
     def write(self, vals):
         if "pricelist_id" in vals and any(so.state == "sale" for so in self):
             raise UserError(self.env._("You cannot change the pricelist of a confirmed order !"))
+        if (
+            vals.get("discount_approval_state") == "approved"
+            and not self.env.su
+            and not self.env.user.has_group("sales_team.group_sale_manager")
+        ):
+            raise AccessError(self.env._("Only Sales Managers can approve discounts."))
         return super().write(vals)
 
     # === ACTION METHODS ===#
+
+    def action_request_discount_approval(self):
+        for order in self:
+            if not order.needs_discount_approval:
+                raise UserError(self.env._(
+                    "No line has a discount above %s%%.", DISCOUNT_APPROVAL_LIMIT))
+            order.discount_approval_state = "to_approve"
+            order.message_post(body=self.env._("Discount approval requested."))
+
+    def action_approve_discount(self):
+        if not self.env.user.has_group("sales_team.group_sale_manager"):
+            raise AccessError(self.env._("Only Sales Managers can approve discounts."))
+        for order in self.filtered(lambda o: o.discount_approval_state == "to_approve"):
+            order.discount_approval_state = "approved"
+            order.message_post(
+                body=self.env._("Discount approved by %s.", self.env.user.name))
+
+    def _reset_discount_approval(self):
+        orders = self.filtered(
+            lambda o: o.state in ("draft", "sent") and o.discount_approval_state != "none"
+        )
+        if orders:
+            orders.discount_approval_state = "none"
+
+    def action_request_credit_approval(self):
+        for order in self:
+            if not order.credit_limit_exceeded:
+                raise UserError(self.env._("This order is within the customer's credit limit."))
+            order.credit_approval_state = "to_approve"
+            order.message_post(body=self.env._("Credit limit approval requested."))
+
+    def action_approve_credit(self):
+        if not self.env.user.has_group("sales_team.group_sale_manager"):
+            raise AccessError(self.env._("Only Sales Managers can approve credit exceptions."))
+        for order in self.filtered(lambda o: o.credit_approval_state == "to_approve"):
+            order.write({
+                "credit_approval_state": "approved",
+                "credit_approved_amount": order.amount_total,
+                "credit_approved_partner_id": order.partner_id.id,
+            })
+            order.message_post(
+                body=self.env._("Credit limit exception approved by %s.", self.env.user.name))
 
     @api.readonly
     def action_open_discount_wizard(self):
@@ -1663,7 +1756,25 @@ class SaleOrder(models.Model):
         if self.state not in {"draft", "sent"}:
             return self.env._("Some orders are not in a state requiring confirmation.")
 
-        return False
+        error = None
+        if self.needs_discount_approval and self.discount_approval_state != "approved":
+            error = self.env._(
+                "A line has a discount above %(limit)s%%. It needs manager approval before"
+                " the order can be confirmed.",
+                limit=DISCOUNT_APPROVAL_LIMIT,
+            )
+        elif self.credit_limit_exceeded and not self.credit_approval_valid:
+            error = self.env._(
+                "Credit limit exceeded. A Sales Manager must approve this order before it"
+                " can be confirmed.\n%s",
+                self.partner_credit_warning,
+            )
+
+        if error and self.env.user.share:
+            return self.env._(
+                "We can't confirm this order online right now. Please contact us to complete it."
+            )
+        return error or False
 
     def _prepare_confirmation_values(self):
         """Prepare the sales order confirmation values.
@@ -1879,6 +1990,8 @@ class SaleOrder(models.Model):
                 self.fiscal_position_id
                 or self.fiscal_position_id._get_fiscal_position(self.partner_invoice_id)
             ).id,
+            "delivery_priority": self.delivery_priority,
+            "customer_ref_type": self.customer_ref_type,
             "invoice_origin": self.name,
             "invoice_payment_term_id": self.payment_term_id.id,
             "preferred_payment_method_line_id": self.preferred_payment_method_line_id.id,
@@ -1950,6 +2063,8 @@ class SaleOrder(models.Model):
             "invoice_incoterm_id",
             "incoterm_location",
             "document_tax_mode",
+            "delivery_priority",
+            "customer_ref_type",
         ]
 
     def _nothing_to_invoice_error_message(self):
@@ -2664,6 +2779,47 @@ class SaleOrder(models.Model):
             generated_invoices |= downpayment_wizard._create_invoices(order)
 
         return generated_invoices
+
+    @api.depends(
+        "order_line.discount",
+        "order_line.price_subtotal",
+        "order_line.display_type",
+        "order_line.product_id",
+        "order_line.extra_tax_data",
+    )
+    def _compute_needs_discount_approval(self):
+        for order in self:
+            lines = order.order_line.filtered(lambda l: not l.display_type)
+            needs = any(l.discount > DISCOUNT_APPROVAL_LIMIT for l in lines)
+            if not needs:
+                discount_lines = lines.filtered(
+                    lambda l: l._is_discount_line() or l._is_global_discount()
+                )
+                base = sum((lines - discount_lines).mapped("price_subtotal"))
+                given = -sum(discount_lines.mapped("price_subtotal"))
+                needs = bool(
+                    discount_lines and base > 0
+                    and given * 100.0 / base > DISCOUNT_APPROVAL_LIMIT
+                )
+            order.needs_discount_approval = needs
+
+    @api.depends("partner_credit_warning")
+    def _compute_credit_limit_exceeded(self):
+        for order in self:
+            order.credit_limit_exceeded = bool(order.partner_credit_warning)
+
+    @api.depends(
+        "credit_approval_state", "amount_total", "partner_id",
+        "credit_approved_amount", "credit_approved_partner_id",
+    )
+    def _compute_credit_approval_valid(self):
+        for order in self:
+            order.credit_approval_valid = (
+                order.credit_approval_state == "approved"
+                and order.partner_id == order.credit_approved_partner_id
+                and order.currency_id.compare_amounts(
+                    order.amount_total, order.credit_approved_amount) <= 0
+            )
 
     def deliver_sold_quantity(self):
         invalid_targets = self.filtered(

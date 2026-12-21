@@ -182,6 +182,8 @@
                 />
                 <field name="activity_ids" widget="list_activity" optional="show"/>
                 <field name="client_order_ref" optional="hide"/>
+                <field name="delivery_priority" optional="hide"/>
+                <field name="customer_ref_type" optional="hide"/>
                 <field name="validity_date" optional="hide"/>
             </list>
         </field>
@@ -395,7 +397,36 @@
                     invisible="not invoicing_closed or state != 'sale'"
                     groups="sales_team.group_sale_manager"
                 />
+                <field name="needs_discount_approval" invisible="1"/>
+                <button
+                    string="Request Discount Approval"
+                    name="action_request_discount_approval"
+                    type="object"
+                    class="btn-primary"
+                    invisible="not needs_discount_approval or discount_approval_state != 'none' or state not in ['draft', 'sent']"/>
+                <button
+                    string="Approve Discount"
+                    name="action_approve_discount"
+                    type="object"
+                    class="btn-primary"
+                    groups="sales_team.group_sale_manager"
+                    invisible="discount_approval_state != 'to_approve'"/>
                 <field name="state" widget="statusbar" statusbar_visible="draft,sent,sale"/>
+                <field name="credit_limit_exceeded" invisible="1"/>
+                <field name="credit_approval_valid" invisible="1"/>
+                <button
+                    string="Request Credit Approval"
+                    name="action_request_credit_approval"
+                    type="object"
+                    class="btn-primary"
+                    invisible="not credit_limit_exceeded or credit_approval_valid or credit_approval_state == 'to_approve' or state not in ['draft', 'sent']"/>
+                <button
+                    string="Approve Credit"
+                    name="action_approve_credit"
+                    type="object"
+                    class="btn-primary"
+                    groups="sales_team.group_sale_manager"
+                    invisible="credit_approval_state != 'to_approve'"/>
             </header>
             <div class="alert alert-warning" role="alert" invisible="not sale_warning_text">
                 <field name="sale_warning_text" class="fw-bold"/>
@@ -403,9 +434,16 @@
             <div
                 class="alert alert-warning"
                 role="alert"
-                invisible="partner_credit_warning == ''"
+                invisible="partner_credit_warning == '' or credit_approval_valid"
             >
                 <field name="partner_credit_warning"/>
+            </div>
+            <div
+                class="alert alert-success"
+                role="alert"
+                invisible="not credit_approval_valid"
+            >
+                Credit limit exception approved by a Sales Manager.
             </div>
             <div
                 class="alert alert-warning p-3 text-center"
@@ -514,6 +552,10 @@
                             name="payment_term_id"
                             placeholder="Immediate"
                             options="{'no_open': True, 'no_create': True}"/>
+                        <field name="delivery_priority" readonly="state == 'cancel' or locked"/>
+                        <field name="customer_ref_type" readonly="state == 'cancel' or locked"/>
+                        <field name="discount_approval_state" invisible="not needs_discount_approval"/>
+                        <field name="credit_approval_state" invisible="credit_approval_state == 'none'"/>
                         <label for="commitment_date" invisible="state == 'draft'"/>
                         <label for="commitment_date" string="Delivery Date" invisible="state != 'draft'"/>
                         <div name="commitment_date_div" class="o_row align-items-center">
@@ -1136,6 +1178,7 @@
                     <filter name="order_month" string="Order Date" context="{'group_by': 'date_order'}"/>
                     <filter name="preferred_payment_method_line_groupby" string="Payment Method" context="{'group_by': 'preferred_payment_method_line_id'}"/>
                     <filter name="currency" string="Currency" context="{'group_by': 'currency_id'}" groups="base.group_multi_currency"/>
+                    <filter name="delivery_priority_groupby" string="Delivery Priority" context="{'group_by': 'delivery_priority'}"/>
                 </group>
             </search>
         </field>

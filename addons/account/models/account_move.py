@@ -228,6 +228,13 @@ class AccountMove(models.Model):
         help='Payments that have been reconciled with this invoice.'
     )
     payment_count = fields.Integer(compute='_compute_payment_count', compute_sudo=True)
+    delivery_priority = fields.Selection(
+        [("low", "Low"), ("normal", "Normal"), ("high", "High"), ("urgent", "Urgent")],
+        string="Delivery Priority", copy=False)
+    customer_ref_type = fields.Selection(
+        [("po", "Purchase Order"), ("contract", "Contract"), ("email", "Email"),
+            ("verbal", "Verbal"), ("other", "Other")],
+        string="Customer Reference Type", copy=False)
 
     # === Statement fields === #
     statement_line_id = fields.Many2one(

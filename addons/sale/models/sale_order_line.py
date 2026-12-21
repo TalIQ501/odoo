@@ -1029,10 +1029,18 @@ class SaleOrderLine(models.Model):
             line.discount = 0.0
 
             if not line.pricelist_item_id._show_discount():
-                # No pricelist rule was found for the product
-                # therefore, the pricelist didn't apply any discount/change
-                # to the existing sales price.
+                # No pricelist discount applies: keep a manually entered discount
+                # unless the product or unit changed.
+                origin = line._origin
+                product_changed = bool(origin) and (
+                    origin.product_id != line.product_id
+                    or origin.product_uom_id != line.product_uom_id
+                )
+                if product_changed:
+                    line.discount = 0.0
                 continue
+
+            line.discount = 0.0
 
             line = line.with_company(line.company_id)
             pricelist_price = line._get_pricelist_price()
@@ -1849,6 +1857,11 @@ class SaleOrderLine(models.Model):
             linked_line = line._get_linked_line()
             if linked_line:
                 line.linked_line_id = linked_line
+        if any(
+            line.discount or line._is_discount_line() or line._is_global_discount()
+            for line in lines
+        ):
+            lines.order_id._reset_discount_approval()
         if self.env.context.get("sale_no_log_for_new_lines"):
             return lines
 
@@ -1936,7 +1949,10 @@ class SaleOrderLine(models.Model):
                     )
                 )
 
-        return super().write(values)
+        res = super().write(values)
+        if "discount" in values:
+            self.order_id._reset_discount_approval()
+        return res
 
     def _get_protected_fields(self):
         """Give the fields that should not be modified on a locked SO.

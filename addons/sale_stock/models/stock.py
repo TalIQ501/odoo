@@ -272,6 +272,11 @@ class StockPicking(models.Model):
     # init_storage: Since group_id.sale_id is created in this module, no need for an UPDATE statement.
     return_reason_id = fields.Many2one("return.reason")
 
+    delivery_priority = fields.Selection(
+        related="sale_id.delivery_priority", store=True, readonly=True)
+    customer_ref_type = fields.Selection(
+        related="sale_id.customer_ref_type", store=True, readonly=True)
+
     @api.depends('reference_ids.sale_ids', 'move_ids.sale_line_id.order_id')
     def _compute_sale_id(self):
         for picking in self:

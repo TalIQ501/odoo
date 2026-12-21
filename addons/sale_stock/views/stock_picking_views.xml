@@ -31,6 +31,10 @@
                         and picking_type_code == 'incoming'
                     )"
                 />
+            <field name="driver_name" position="after">
+                <field name="delivery_priority" invisible="picking_type_code != 'outgoing'"/>
+                <field name="customer_ref_type" invisible="picking_type_code != 'outgoing'"/>
+            </field>
             </field>
             <xpath expr="//field[@name='move_type']" position="before">
                 <field name="sale_id"/>
