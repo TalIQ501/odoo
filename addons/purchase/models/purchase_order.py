@@ -123,6 +123,13 @@ class PurchaseOrder(models.Model):
         'Acknowledged', copy=False, tracking=True,
         help="It indicates that the vendor has acknowledged the receipt of the purchase order.")
     note = fields.Html('Terms and Conditions')
+    remarks = fields.Text(string='Remarks')
+    approval_level_required = fields.Integer(
+        string='Approval Levels Required', compute='_compute_approval_level_required')
+    level1_approver_id = fields.Many2one(
+        'res.users', string='Level 1 Approved By', readonly=True, copy=False, tracking=True)
+    level2_approver_id = fields.Many2one(
+        'res.users', string='Level 2 Approved By', readonly=True, copy=False, tracking=True)
 
     partner_bill_count = fields.Integer(related='partner_id.supplier_invoice_count')
     bill_matched_ratio = fields.Float(compute='_compute_bill_matched_ratio', string='Bill Matched Ratio')
@@ -702,13 +709,30 @@ class PurchaseOrder(models.Model):
         self.filtered(lambda po: po.state == 'draft').state = 'sent'
 
     def button_approve(self, force=False):
-        self = self.filtered(lambda order: order._approval_allowed())
-        self.write({'state': 'purchase', 'date_approve': fields.Datetime.now()})
-        self.filtered(lambda p: p.lock_confirmed_po == 'lock').write({'locked': True})
+        user = self.env.user
+        is_level1 = user.has_group('purchase.group_purchase_manager')
+        is_level2 = user.has_group('purchase.group_purchase_director')
+        to_purchase = self.env['purchase.order']
+        for order in self:
+            required = order._get_required_approval_level()
+            vals = {}
+            if required >= 1 and is_level1 and not order.level1_approver_id:
+                vals['level1_approver_id'] = user.id
+            if required >= 2 and is_level2 and not order.level2_approver_id:
+                vals['level2_approver_id'] = user.id
+            if vals:
+                order.write(vals)
+            if order._approval_allowed():
+                to_purchase |= order
+            elif vals:
+                order.message_post(body=_(
+                    "Approval recorded. This order still needs Level 2 approval (Purchase Director)."))
+        to_purchase.write({'state': 'purchase', 'date_approve': fields.Datetime.now()})
+        to_purchase.filtered(lambda p: p.lock_confirmed_po == 'lock').write({'locked': True})
         return {}
 
     def button_draft(self):
-        self.write({'state': 'draft'})
+        self.write({'state': 'draft', 'level1_approver_id': False, 'level2_approver_id': False})
         return {}
 
     def button_confirm(self):
@@ -719,10 +743,8 @@ class PurchaseOrder(models.Model):
             if error_msg:
                 raise UserError(error_msg)
             order.order_line._validate_analytic_distribution()
-            # Deal with double validation process
-            if order._approval_allowed():
-                order.button_approve()
-            else:
+            order.button_approve()
+            if order.state != 'purchaapproval_level_requiredse':
                 order.write({'state': 'to approve'})
         return True
 
@@ -1230,7 +1252,10 @@ class PurchaseOrder(models.Model):
         return self.currency_id or super()._get_catalog_currency()
 
     def _get_product_catalog_domain(self):
-        return super()._get_product_catalog_domain() & Domain('purchase_ok', '=', True)
+        domain = super()._get_product_catalog_domain() & Domain('purchase_ok', '=', True)
+        if self.partner_id:
+            domain &= Domain('product_tmpl_id.seller_ids.partner_id', 'parent_of', self.partner_id.id)
+        return domain
 
     def _is_readonly(self) -> bool:
         """ Return whether the purchase order is read-only or not based on the state.
@@ -1336,20 +1361,45 @@ class PurchaseOrder(models.Model):
         update_param = url_encode({'update': 'True'})
         return self.get_portal_url(query_string='&%s' % update_param)
 
-    def _approval_allowed(self):
-        """Returns whether the order qualifies to be approved by the current user"""
+    def _get_required_approval_level(self):
+        """0 = no approval, 1 = Purchase Administrator, 2 = Administrator then Purchase Director."""
         self.ensure_one()
-        return (
-            self.company_id.po_double_validation == 'one_step'
-            or (self.company_id.po_double_validation == 'two_step'
-                and self.amount_total < self.env.company.currency_id._convert(
-                    self.company_id.po_double_validation_amount, self.currency_id, self.company_id,
-                    self.date_order))
-            or self.env.user.has_group('purchase.group_purchase_manager'))
+        company = self.company_id
+        if company.po_double_validation != 'two_step':
+            return 0
+        amount = self.amount_total_cc
+        level2_amount = company.po_double_validation_amount_level2
+        if level2_amount and amount >= level2_amount:
+            return 2
+        if amount >= company.po_double_validation_amount:
+            return 1
+        return 0
+
+    @api.depends(
+        'amount_total_cc',
+        'company_id.po_double_validation',
+        'company_id.po_double_validation_amount',
+        'company_id.po_double_validation_amount_level2',
+    )
+    def _compute_approval_level_required(self):
+        for order in self:
+            order.approval_level_required = order._get_required_approval_level()
+
+    def _approval_allowed(self):
+        """Returns whether the order can reach 'purchase' given the approvals recorded
+        so far plus the rights of the current user."""
+        self.ensure_one()
+        required = self._get_required_approval_level()
+        if not required:
+            return True
+        user = self.env.user
+        level1_ok = bool(self.level1_approver_id) or user.has_group('purchase.group_purchase_manager')
+        level2_ok = bool(self.level2_approver_id) or user.has_group('purchase.group_purchase_director')
+        return level1_ok and (required < 2 or level2_ok)
 
     def _check_approval_allowed(self):
         if not self.env.su and not all(order._approval_allowed() for order in self):
-            raise UserError(_("Only a purchase manager can approve this purchase order."))
+            raise UserError(_("This purchase order needs approval from a higher level."))
 
     def get_localized_date_planned(self, date_planned=False):
         """Returns the localized date planned in the timezone of the order's user or the

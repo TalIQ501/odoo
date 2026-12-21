@@ -39,6 +39,10 @@ class ResCompany(models.Model):
     po_double_validation_amount = fields.Monetary(string='Double validation amount', default=5000,
         help="Minimum amount for which a double validation is required")
 
+    po_double_validation_amount_level2 = fields.Monetary(
+        string='Level 2 Approval Amount', default=0, currency_field='currency_id',
+        help="Orders at or above this amount also need approval from a Purchase Director. 0 disables level 2.")
+
     def _get_accrual_candidate_lines(self, date=False):
         candidates = super()._get_accrual_candidate_lines(date=date)
         extra_domain = Domain([

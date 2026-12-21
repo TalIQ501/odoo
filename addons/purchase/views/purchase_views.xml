@@ -278,7 +278,7 @@
                                             required="not display_type and not is_downpayment"
                                             optional="show"
                                             context="{'partner_id':partner_id, 'quantity':product_qty, 'company_id': parent.company_id}"
-                                            force_save="1" domain="[('purchase_ok', '=', True), '|', ('company_id', '=', False), ('company_id', 'parent_of', parent.company_id)]"
+                                            force_save="1" domain="[('purchase_ok', '=', True), '|', ('company_id', '=', False), ('company_id', 'parent_of', parent.company_id)] + ([('product_tmpl_id.seller_ids.partner_id', 'parent_of', parent.partner_id)] if parent.partner_id else [])"
                                             invisible="display_type"
                                             placeholder="Select a Product"
                                         />
@@ -322,7 +322,7 @@
                                                 <field name="product_id"
                                                        context="{'partner_id': parent.partner_id}"
                                                        widget="many2one_barcode"
-                                                       domain="[('purchase_ok', '=', True), '|', ('company_id', '=', False), ('company_id', '=', parent.company_id)]"
+                                                       domain="[('purchase_ok', '=', True), '|', ('company_id', '=', False), ('company_id', '=', parent.company_id)] + ([('product_tmpl_id.seller_ids.partner_id', 'parent_of', parent.partner_id)] if parent.partner_id else [])"
                                                        readonly="state in ('purchase', 'to approve', 'cancel')"
                                                 />
                                                 <label for="product_qty"/>
@@ -427,6 +427,9 @@
                                     <field name="user_id" domain="[('share', '=', False)]" widget="many2one_avatar_user"/>
                                     <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}" readonly="state in ['cancel', 'purchase']"/>
                                     <field name="date_approve" invisible="state not in ('purchase', 'cancel')"/>
+                                    <field name="approval_level_required" invisible="1"/>
+                                    <field name="level1_approver_id" invisible="approval_level_required &lt; 1"/>
+                                    <field name="level2_approver_id" invisible="approval_level_required &lt; 2"/>
                                 </group>
                                 <group name="billing_info" string="billing">
                                     <field name="invoice_status" invisible="state in ('draft', 'sent', 'to approve', 'cancel')"/>

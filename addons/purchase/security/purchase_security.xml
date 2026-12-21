@@ -30,6 +30,11 @@
         <field name="name">Send an automatic reminder email to confirm delivery</field>
     </record>
 
+    <record id="group_purchase_director" model="res.groups">
+        <field name="name">Purchase Director</field>
+        <field name="implied_ids" eval="[(4, ref('group_purchase_manager'))]"/>
+    </record>
+
 </data>
 <data noupdate="1">
     <record model="res.groups" id="base.group_user">

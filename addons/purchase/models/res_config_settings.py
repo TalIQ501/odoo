@@ -12,6 +12,9 @@ class ResConfigSettings(models.TransientModel):
     po_order_approval = fields.Boolean("Purchase Order Approval", default=lambda self: self.env.company.po_double_validation == 'two_step')
     po_double_validation = fields.Selection(related='company_id.po_double_validation', string="Levels of Approvals *", readonly=False)
     po_double_validation_amount = fields.Monetary(related='company_id.po_double_validation_amount', string="Minimum Amount", currency_field='company_currency_id', readonly=False)
+    po_double_validation_amount_level2 = fields.Monetary(
+        related='company_id.po_double_validation_amount_level2',
+        string="Level 2 Minimum Amount", currency_field='company_currency_id', readonly=False)
     company_currency_id = fields.Many2one('res.currency', related='company_id.currency_id', string="Company Currency", readonly=True)
     group_warning_purchase = fields.Boolean("Purchase Warnings", implied_group='purchase.group_warning_purchase')
     module_account_3way_match = fields.Boolean("3-way matching: purchases, receptions and bills")

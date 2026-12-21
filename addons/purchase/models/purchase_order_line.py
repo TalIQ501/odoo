@@ -44,6 +44,8 @@ class PurchaseOrderLine(models.Model):
         string='Taxes',
         context={'active_test': False, 'hide_original_tax_ids': True},
     )
+    tax_percent = fields.Float(string='Tax (%)')
+    tax_amount = fields.Monetary(string='Tax Amount', currency_field="currency_id")
     document_tax_mode = fields.Selection(related='order_id.document_tax_mode')
     allowed_uom_ids = fields.Many2many('uom.uom', compute='_compute_allowed_uom_ids')
     uom_id = fields.Many2one('uom.uom', string='Unit', domain="[('id', 'in', allowed_uom_ids)]", ondelete='restrict')
