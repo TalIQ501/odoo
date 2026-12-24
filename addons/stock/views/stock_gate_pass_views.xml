@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="stock_gate_pass_view_form" model="ir.ui.view">
+        <field name="name">stock.gate.pass.form</field>
+        <field name="model">stock.gate.pass</field>
+        <field name="arch" type="xml">
+            <form string="Gate Pass">
+                <header>
+                    <button name="action_issue" string="Issue" type="object" class="oe_highlight"
+                            invisible="state != 'draft'"/>
+                    <button name="action_reset_to_draft" string="Reset to Draft" type="object"
+                            invisible="state != 'issued'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,issued,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="date_issued"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="note" readonly="state == 'done'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Transfers" name="transfers">
+                            <field name="picking_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="picking_type_id"/>
+                                    <field name="partner_id"/>
+                                    <field name="origin"/>
+                                    <field name="scheduled_date"/>
+                                    <field name="vehicle_no"/>
+                                    <field name="driver_name"/>
+                                    <field name="state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="stock_gate_pass_view_list" model="ir.ui.view">
+        <field name="name">stock.gate.pass.list</field>
+        <field name="model">stock.gate.pass</field>
+        <field name="arch" type="xml">
+            <list string="Gate Passes" decoration-muted="state == 'done'" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="date_issued"/>
+                <field name="picking_count"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'" decoration-warning="state == 'issued'"
+                       decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="stock_gate_pass_view_search" model="ir.ui.view">
+        <field name="name">stock.gate.pass.search</field>
+        <field name="model">stock.gate.pass</field>
+        <field name="arch" type="xml">
+            <search string="Search Gate Pass">
+                <field name="name"/>
+                <field name="picking_ids" string="Transfer"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="issued" string="Issued" domain="[('state', '=', 'issued')]"/>
+                <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_stock_gate_pass" model="ir.actions.act_window">
+        <field name="name">Gate Passes</field>
+        <field name="res_model">stock.gate.pass</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="stock_gate_pass_view_search"/>
+    </record>
+
+    <menuitem id="menu_stock_gate_pass" name="Gate Passes" parent="menu_stock_transfers"
+              action="action_stock_gate_pass" sequence="25"
+              groups="stock.group_stock_manager,stock.group_stock_user"/>
+</odoo>

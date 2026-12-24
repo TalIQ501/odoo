@@ -199,6 +199,12 @@ class StockPicking(models.Model):
     gate_pass_no = fields.Char(string="Gate Pass No", copy=False, tracking=True)
     vehicle_no = fields.Char(string="Vehicle No", copy=False, tracking=True)
     driver_name = fields.Char(string="Driver Name", copy=False, tracking=True)
+    gate_pass_id = fields.Many2one(
+        'stock.gate.pass', string='Gate Pass', copy=False, tracking=True,
+        index='btree_not_null', check_company=True,
+        domain="[('state', '!=', 'done'), ('company_id', '=', company_id)]"
+    )
+    gate_pass_state = fields.Selection(related='gate_pass_id.state', string='Gate Pass Status')
 
     validate_button_style = fields.Selection([
         ('primary', 'Primary'),
@@ -916,6 +922,11 @@ class StockPicking(models.Model):
             }
         }
 
+    def action_create_gate_pass(self):
+        for picking in self.filtered(lambda p: not p.gate_pass_id):
+            picking.gate_pass_id = self.env['stock.gate.pass'].create(
+                {'company_id': picking.company_id.id})
+
     def action_next_transfer(self):
         next_transfers = self._get_next_transfers()
 
@@ -1080,6 +1091,7 @@ class StockPicking(models.Model):
 
         self._intercompany_unpack()
         self._send_confirmation_email()
+        self.gate_pass_id._update_done_state()
         return True
 
     def _intercompany_unpack(self):
@@ -1237,6 +1249,24 @@ class StockPicking(models.Model):
         for move in draft_picking.move_ids:
             if move.uom_id.is_zero(move.quantity) and not move.uom_id.is_zero(move.product_uom_qty):
                 move.quantity = move.product_uom_qty
+                
+        # Block deliveries for more than the quantity on hand
+        for picking in self.filtered(lambda p: p.picking_type_code in ("incoming", "outgoing")):
+            missing = []
+            if not picking.gate_pass_id:
+                missing.append(self.env._("Gate Pass"))
+            if not picking.vehicle_no:
+                missing.append(self.env._("Vehicle No"))
+            if not picking.driver_name:
+                missing.append(self.env._("Driver Name"))
+            if missing:
+                raise UserError(self.env._(
+                    "Cannot validate %(name)s. Please fill in: %(fields)s",
+                    name=picking.name, fields=", ".join(missing)))
+            if picking.gate_pass_id.state != 'issued':
+                raise UserError(self.env._(
+                    "Gate pass %(gate_pass)s must be Issued before validating %(name)s.",
+                    gate_pass=picking.gate_pass_id.name, name=picking.name))
 
         # Sanity checks.
         if not self.env.context.get('skip_sanity_check', False):

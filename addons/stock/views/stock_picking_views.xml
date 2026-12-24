@@ -327,7 +327,9 @@
                             <field name="date_done" string="Effective Date" invisible="state != 'done'" readonly="not is_date_editable"/>
                             <field name="origin" placeholder="e.g. PO0032" readonly="state in ['cancel', 'done']"/>
                             <field name="origin" placeholder="e.g. PO0032" readonly="state in ['cancel', 'done']"/>
-                            <field name="gate_pass_no" invisible="picking_type_code not in ('incoming', 'outgoing')" readonly="state in ['cancel', 'done']"/>
+                            <field name="gate_pass_id" invisible="picking_type_code not in ('incoming', 'outgoing')" readonly="state in ['cancel', 'done']" options="{'no_create': True}"/>
+                            <button name="action_create_gate_pass" type="object" string="Create Gate Pass" class="btn-link"
+                                    invisible="gate_pass_id or picking_type_code not in ('incoming', 'outgoing') or state in ('done', 'cancel')"/>
                             <field name="vehicle_no" invisible="picking_type_code not in ('incoming', 'outgoing')" readonly="state in ['cancel', 'done']"/>
                             <field name="driver_name" invisible="picking_type_code not in ('incoming', 'outgoing')" readonly="state in ['cancel', 'done']"/>
                             <field name="owner_id" groups="stock.group_tracking_owner"

@@ -1011,7 +1011,7 @@ class SaleOrderLine(models.Model):
         )
         return combo_prices[self.combo_item_id.combo_id] + extra_price
 
-    @api.depends("product_id", "product_uom_id", "product_uom_qty")
+    @api.depends("product_id", "product_uom_id")
     def _compute_discount(self):
         discount_enabled = self.env["product.pricelist.item"]._is_discount_feature_enabled()
         discount_precision = self.env["decimal.precision"].precision_get("Discount")
@@ -1029,18 +1029,10 @@ class SaleOrderLine(models.Model):
             line.discount = 0.0
 
             if not line.pricelist_item_id._show_discount():
-                # No pricelist discount applies: keep a manually entered discount
-                # unless the product or unit changed.
-                origin = line._origin
-                product_changed = bool(origin) and (
-                    origin.product_id != line.product_id
-                    or origin.product_uom_id != line.product_uom_id
-                )
-                if product_changed:
-                    line.discount = 0.0
+                # No pricelist rule was found for the product
+                # therefore, the pricelist didn't apply any discount/change
+                # to the existing sales price.
                 continue
-
-            line.discount = 0.0
 
             line = line.with_company(line.company_id)
             pricelist_price = line._get_pricelist_price()

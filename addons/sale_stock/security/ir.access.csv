@@ -17,3 +17,4 @@ access_stock_package_type_salesman,stock_package_type salesman,stock.package.typ
 access_stock_lot_salesman,stock.lot salesman,stock.lot,sales_team.group_sale_salesman,r,
 access_return_reason_everyone,return.reason everyone,return.reason,base.group_everyone,r,
 access_return_reason_user,return.reason user,return.reason,base.group_user,crud,
+access_stock_gate_pass_salesman,stock.gate.pass salesman,stock.gate.pass,sales_team.group_sale_salesman,r,

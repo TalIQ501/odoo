@@ -26,6 +26,7 @@
         'data/stock_data.xml',
         'data/stock_sequence_data.xml',
         'data/stock_traceability_report_data.xml',
+        'data/stock_gate_pass_data.xml',
 
         'report/report_stock_quantity.xml',
         'report/report_stock_reception.xml',
@@ -93,6 +94,7 @@
         'views/stock_reference_views.xml',
         'views/uom_uom_views.xml',
         'views/digest_digest_views.xml',
+        'views/stock_gate_pass_views.xml',
         'security/ir.access.csv',
     ],
     'application': True,

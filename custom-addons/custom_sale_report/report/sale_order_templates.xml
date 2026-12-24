@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <template id="custom_sale_order_report"
+              inherit_id="sale.report_saleorder_document">
+
+        <!-- Amount in Words -->
+        <xpath expr="//div[@id='total']" position="after">
+
+            <div class="mt-3">
+                <strong>Amount in Words: </strong>
+
+                <span t-esc="
+                    doc.currency_id.amount_to_text(
+                        doc.amount_total
+                    )
+                "/>
+            </div>
+
+        </xpath>
+
+        <!-- Terms and Conditions -->
+        <xpath expr="//div[@id='total']" position="after">
+
+            <div class="mt-4" t-if="doc.note">
+                <strong>Terms &amp; Conditions</strong>
+
+                <div t-field="doc.note"/>
+            </div>
+
+        </xpath>
+
+    </template>
+
+</odoo>

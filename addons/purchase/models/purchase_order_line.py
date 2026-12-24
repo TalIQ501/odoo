@@ -149,6 +149,13 @@ class PurchaseOrderLine(models.Model):
     )
     technical_price_unit = fields.Float(help="Technical field for price computation", readonly=False, store=True,
                                         compute='_compute_price_unit_and_date_planned_and_name')
+    last_purchase_price = fields.Monetary(
+        string='Last Price', compute='_compute_last_purchase',
+        currency_field='last_purchase_currency_id')
+    last_purchase_currency_id = fields.Many2one('res.currency', compute='_compute_last_purchase')
+    last_purchase_vendor_id = fields.Many2one(
+        'res.partner', string='Last Vendor', compute='_compute_last_purchase')
+    last_purchase_date = fields.Datetime(string='Last Purchase Date', compute='_compute_last_purchase')
 
     @api.depends('product_qty', 'price_unit', 'tax_ids', 'discount', 'document_tax_mode')
     def _compute_amount(self):
@@ -259,6 +266,39 @@ class PurchaseOrderLine(models.Model):
         invoiced_quantities = self._prepare_qty_invoiced()
         for line in self:
             line.qty_invoiced_at_date = invoiced_quantities[line]
+
+    @api.depends('product_id')
+    def _compute_last_purchase(self):
+        cache = {}
+        for line in self:
+            line.last_purchase_price = 0.0
+            line.last_purchase_currency_id = False
+            line.last_purchase_vendor_id = False
+            line.last_purchase_date = False
+            if not line.product_id or line.display_type:
+                continue
+            order = line.order_id
+            key = (line.product_id.id, order._origin.id, order.company_id.id)
+            if key not in cache:
+                domain = [
+                    ('state', '=', 'purchase'),
+                    ('order_line.product_id', '=', line.product_id.id),
+                ]
+                if order._origin.id:
+                    domain.append(('id', '!=', order._origin.id))
+                if order.company_id:
+                    domain.append(('company_id', '=', order.company_id.id))
+                last_order = self.env['purchase.order'].search(
+                    domain, order='date_approve desc, id desc', limit=1)
+                last_line = last_order.order_line.filtered(
+                    lambda l: l.product_id == line.product_id)[-1:]
+                cache[key] = (last_order, last_line)
+            last_order, last_line = cache[key]
+            if last_line:
+                line.last_purchase_price = last_line.price_unit
+                line.last_purchase_currency_id = last_order.currency_id
+                line.last_purchase_vendor_id = last_order.partner_id
+                line.last_purchase_date = last_order.date_approve
 
     def _prepare_qty_invoiced(self):
         # Compute qty_invoiced

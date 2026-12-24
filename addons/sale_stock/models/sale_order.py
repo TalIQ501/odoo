@@ -45,6 +45,29 @@ class SaleOrder(models.Model):
     json_popover = fields.Char('JSON data for the popover widget', compute='_compute_json_popover')
     show_json_popover = fields.Boolean('Has late picking', compute='_compute_json_popover')
 
+    gate_pass_count = fields.Integer(compute='_compute_gate_pass_counts', compute_sudo=True)
+    gp_delivery_count = fields.Integer(compute='_compute_gate_pass_counts', compute_sudo=True)
+
+    @api.depends('picking_ids', 'picking_ids.gate_pass_id', 'picking_ids.picking_type_code')
+    def _compute_gate_pass_counts(self):
+        for order in self:
+            deliveries = order.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing')
+            order.gp_delivery_count = len(deliveries)
+            order.gate_pass_count = len(deliveries.gate_pass_id)
+
+    def action_view_gate_passes(self):
+        self.ensure_one()
+        deliveries = self.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing')
+        view = self.env.ref('sale_stock.view_picking_gate_pass_popup')
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env._("Deliveries & Gate Passes"),
+            'res_model': 'stock.picking',
+            'views': [(view.id, 'list')],
+            'domain': [('id', 'in', deliveries.ids)],
+            'target': 'new',
+        }
+
     def _init_column_warehouse_id(self):
         """ Ensure the default warehouse_id is correctly assigned
 

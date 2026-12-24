@@ -31,16 +31,51 @@
                         and picking_type_code == 'incoming'
                     )"
                 />
+            </field>
             <field name="driver_name" position="after">
                 <field name="delivery_priority" invisible="picking_type_code != 'outgoing'"/>
                 <field name="customer_ref_type" invisible="picking_type_code != 'outgoing'"/>
-            </field>
             </field>
             <xpath expr="//field[@name='move_type']" position="before">
                 <field name="sale_id"/>
             </xpath>
             <xpath expr="//button[@name='action_return']" position="attributes">
                 <attribute name="invisible">not show_return or not (state == 'done' or sale_id)</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_picking_gate_pass_popup" model="ir.ui.view">
+        <field name="name">stock.picking.gate.pass.popup</field>
+        <field name="model">stock.picking</field>
+        <field name="arch" type="xml">
+            <list string="Deliveries &amp; Gate Passes" create="0" delete="0" edit="0">
+                <field name="name"/>
+                <field name="scheduled_date"/>
+                <field name="state" widget="badge"/>
+                <field name="gate_pass_id"/>
+                <field name="gate_pass_state" widget="badge"/>
+                <field name="vehicle_no"/>
+                <field name="driver_name"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_order_form_gate_pass_button" model="ir.ui.view">
+        <field name="name">sale.order.form.gate.pass.button</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_gate_passes" type="object" class="oe_stat_button"
+                        icon="local_shipping" invisible="not gp_delivery_count">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value">
+                            <field name="gp_delivery_count"/> / <field name="gate_pass_count"/>
+                        </span>
+                        <span class="o_stat_text">Deliveries / Gate Passes</span>
+                    </div>
+                </button>
             </xpath>
         </field>
     </record>

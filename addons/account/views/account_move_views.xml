@@ -1222,6 +1222,8 @@
                                 <field name="taxable_supply_date_placeholder" invisible="1"/> <!-- Needed for the placeholder widget -->
                                 <field name="taxable_supply_date" invisible="not show_taxable_supply_date" readonly="state != 'draft'" options="{'placeholder_field': 'taxable_supply_date_placeholder'}"/>
                                 <field name="delivery_date" invisible="not show_delivery_date" readonly="state != 'draft'"/>
+                                <field name="delivery_priority" invisible="move_type not in ('out_invoice', 'out_refund')" readonly="state != 'draft'"/>
+                                <field name="customer_ref_type" invisible="move_type not in ('out_invoice', 'out_refund')" readonly="state != 'draft'"/>
                                 <label for="journal_id" invisible="not show_journal"/>
                                 <label for="currency_id" groups="base.group_multi_currency" invisible="show_journal"/>
                                 <div name="journal_div"
