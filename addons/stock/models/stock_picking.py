@@ -1226,19 +1226,22 @@ class StockPicking(models.Model):
         self.move_ids._do_unreserve()
 
     def button_validate(self):
-        self = self.filtered(lambda p: p.state != 'done')
         for picking in self.filtered(lambda p: p.picking_type_code in ("incoming", "outgoing")):
-            missing = [
-                label for label, value in (
-                    (self.env._("Gate Pass No"), picking.gate_pass_no),
-                    (self.env._("Vehicle No"), picking.vehicle_no),
-                    (self.env._("Driver Name"), picking.driver_name),
-                ) if not value
-            ]
+            missing = []
+            if not picking.gate_pass_id:
+                missing.append(self.env._("Gate Pass"))
+            if not picking.vehicle_no:
+                missing.append(self.env._("Vehicle No"))
+            if not picking.driver_name:
+                missing.append(self.env._("Driver Name"))
             if missing:
                 raise UserError(self.env._(
                     "Cannot validate %(name)s. Please fill in: %(fields)s",
                     name=picking.name, fields=", ".join(missing)))
+            if picking.gate_pass_id.state != 'issued':
+                raise UserError(self.env._(
+                    "Gate pass %(gate_pass)s must be Issued before validating %(name)s.",
+                    gate_pass=picking.gate_pass_id.name, name=picking.name))
 
 
         self = self.filtered(lambda p: p.state != 'done')

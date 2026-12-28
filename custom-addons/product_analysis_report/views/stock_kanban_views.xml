@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="stock_picking_kanban_priority" model="ir.ui.view">
+        <field name="name">stock.picking.kanban.priority</field>
+        <field name="model">stock.picking</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="delivery_priority" group_create="0"
+                    records_draggable="0" quick_create="0" sample="1">
+                <field name="delivery_priority"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex mb-1">
+                            <field name="name" class="fw-bold fs-5"/>
+                            <field name="state" widget="label_selection"
+                                   options="{'classes': {'draft': 'default', 'cancel': 'danger', 'waiting': 'warning', 'confirmed': 'warning', 'assigned': 'info', 'done': 'success'}}"
+                                   class="ms-auto"/>
+                        </div>
+                        <field name="partner_id"/>
+                        <footer class="pt-0">
+                            <field name="scheduled_date" options="{'show_time': false}"/>
+                            <field name="origin" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="action_picking_priority_board" model="ir.actions.act_window">
+        <field name="name">Deliveries by Priority</field>
+        <field name="res_model">stock.picking</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('picking_type_code', '=', 'outgoing'), ('state', 'not in', ('done', 'cancel'))]</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('stock_picking_kanban_priority')}),
+            (0, 0, {'view_mode': 'list'}),
+            (0, 0, {'view_mode': 'form'})]"/>
+    </record>
+
+    <menuitem id="menu_picking_priority_board" name="Deliveries by Priority"
+              parent="stock.menu_stock_transfers" action="action_picking_priority_board" sequence="23"
+              groups="stock.group_stock_user"/>
+</odoo>

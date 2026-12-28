@@ -1,0 +1,7 @@
+id,name,model_id,group_id/id,operation,domain
+rule_picking_type_warehouse,Operation Types: user warehouses,stock.picking.type,,crud,"[('warehouse_id', 'in', user.warehouse_ids.ids + [False])] if user.warehouse_ids else []"
+rule_picking_warehouse,Transfers: user warehouses,stock.picking,,crud,"[('picking_type_id.warehouse_id', 'in', user.warehouse_ids.ids)] if user.warehouse_ids else []"
+rule_move_warehouse,Stock Moves: user warehouses,stock.move,,crud,"['|', ('location_id.warehouse_id', 'in', user.warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.warehouse_ids.ids)] if user.warehouse_ids else []"
+rule_move_line_warehouse,Move Lines: user warehouses,stock.move.line,,crud,"['|', ('location_id.warehouse_id', 'in', user.warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.warehouse_ids.ids)] if user.warehouse_ids else []"
+rule_quant_warehouse,Quants: user warehouses,stock.quant,,crud,"[('location_id.warehouse_id', 'in', user.warehouse_ids.ids)] if user.warehouse_ids else []"
+rule_orderpoint_warehouse,Reordering Rules: user warehouses,stock.warehouse.orderpoint,,crud,"[('warehouse_id', 'in', user.warehouse_ids.ids)] if user.warehouse_ids else []"
