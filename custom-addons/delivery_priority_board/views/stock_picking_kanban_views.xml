@@ -38,6 +38,6 @@
     </record>
 
     <menuitem id="menu_picking_priority_board" name="Deliveries by Priority"
-              parent="stock.menu_stock_transfers" action="action_picking_priority_board" sequence="23"
-              groups="stock.group_stock_user"/>
+              parent="stock.menu_stock_transfers" action="action_picking_priority_board"
+              sequence="23" groups="stock.group_stock_user"/>
 </odoo>

@@ -1,0 +1,70 @@
+<odoo>
+    <record id="action_stock_inventory_report_pdf" model="ir.actions.report">
+        <field name="name">Stock Inventory Report</field>
+        <field name="model">stock.inventory.report.wizard</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">stock_inventory_report.stock_inventory_report_template</field>
+    </record>
+
+    <template id="stock_inventory_report_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="wizard">
+                <t t-set="stock_data" t-value="wizard._get_report_data()"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2 class="text-center">Stock Inventory Report</h2>
+
+                        <div class="row mb-3">
+                            <div class="col-4">
+                                <strong>Warehouse: </strong>
+                                <span t-out="stock_data['warehouse_label']"/>
+                            </div>
+                            <div class="col-4">
+                                <strong>Category: </strong>
+                                <span t-out="stock_data['category_label']"/>
+                            </div>
+                            <div class="col-4 text-end">
+                                <strong>Generated: </strong>
+                                <span t-out="stock_data['date']"/>
+                            </div>
+                        </div>
+
+                        <p>Rows found: <t t-out="len(stock_data['lines'])"/></p>
+
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Internal Reference</th>
+                                    <th>Category</th>
+                                    <th>Warehouse</th>
+                                    <th class="text-end">On Hand</th>
+                                    <th class="text-end">Reserved</th>
+                                    <th class="text-end">Available</th>
+                                    <th>UoM</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-if="not stock_data['lines']">
+                                    <td colspan="8" class="text-center">
+                                        No stock quantities found for the selected filters.
+                                    </td>
+                                </tr>
+                                <tr t-foreach="stock_data['lines']" t-as="line">
+                                    <td><t t-out="line['product']"/></td>
+                                    <td><t t-out="line['default_code']"/></td>
+                                    <td><t t-out="line['category']"/></td>
+                                    <td><t t-out="line['warehouse']"/></td>
+                                    <td class="text-end"><t t-out="line['on_hand']"/></td>
+                                    <td class="text-end"><t t-out="line['reserved']"/></td>
+                                    <td class="text-end"><t t-out="line['available']"/></td>
+                                    <td><t t-out="line['uom']"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

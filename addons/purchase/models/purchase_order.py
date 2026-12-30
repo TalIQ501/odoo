@@ -130,6 +130,7 @@ class PurchaseOrder(models.Model):
         'res.users', string='Level 1 Approved By', readonly=True, copy=False, tracking=True)
     level2_approver_id = fields.Many2one(
         'res.users', string='Level 2 Approved By', readonly=True, copy=False, tracking=True)
+    show_approve_button = fields.Boolean(compute='_compute_show_approve_button')
 
     partner_bill_count = fields.Integer(related='partner_id.supplier_invoice_count')
     bill_matched_ratio = fields.Float(compute='_compute_bill_matched_ratio', string='Bill Matched Ratio')
@@ -356,6 +357,39 @@ class PurchaseOrder(models.Model):
         order_by_product = {p: set(o_ids) for p, o_ids in line_groupby_product}
         for record in self:
             record.show_comparison = any(set(record.ids) != order_by_product[p] for p in record.order_line.product_id if p in order_by_product)
+
+    @api.depends_context('uid')
+    @api.depends('state', 'level1_approver_id', 'level2_approver_id', 'amount_total_cc',
+                'company_id.po_double_validation',
+                'company_id.po_double_validation_amount',
+                'company_id.po_double_validation_amount_level2',
+                'company_id.po_admin_approve_level1',
+                'company_id.po_admin_approve_level2')
+    def _compute_show_approve_button(self):
+        for order in self:
+            is_l1, is_l2 = order._get_user_approval_rights()
+            required = order._get_required_approval_level()
+            if order.state != 'to approve':
+                show = False
+            elif required >= 1 and not order.level1_approver_id:
+                show = is_l1
+            elif required >= 2 and not order.level2_approver_id:
+                show = is_l2
+            else:
+                show = is_l1 or is_l2
+            order.show_approve_button = show
+
+    def _get_user_approval_rights(self):
+        """Return (can_level1, can_level2) for the current user on this order."""
+        self.ensure_one()
+        user = self.env.user
+        company = self.company_id
+        is_admin = user.has_group('purchase.group_purchase_manager')
+        level1 = user.has_group('purchase.group_purchase_approval_manager') \
+            or (is_admin and company.po_admin_approve_level1)
+        level2 = user.has_group('purchase.group_purchase_director') \
+            or (is_admin and company.po_admin_approve_level2)
+        return level1, level2
 
     @api.depends('order_line.qty_received', 'order_line.product_uom_qty', 'state')
     def _compute_show_receive_button(self):
@@ -710,7 +744,7 @@ class PurchaseOrder(models.Model):
 
     def button_approve(self, force=False):
         user = self.env.user
-        is_level1 = user.has_group('purchase.group_purchase_manager')
+        is_level1 = user.has_group('purchase.group_purchase_approval_manager')
         is_level2 = user.has_group('purchase.group_purchase_director')
         to_purchase = self.env['purchase.order']
         for order in self:
@@ -718,7 +752,8 @@ class PurchaseOrder(models.Model):
             vals = {}
             if required >= 1 and is_level1 and not order.level1_approver_id:
                 vals['level1_approver_id'] = user.id
-            if required >= 2 and is_level2 and not order.level2_approver_id:
+            if required >= 2 and is_level2 and not order.level2_approver_id \
+                    and (order.level1_approver_id or vals.get('level1_approver_id')):
                 vals['level2_approver_id'] = user.id
             if vals:
                 order.write(vals)
@@ -726,7 +761,7 @@ class PurchaseOrder(models.Model):
                 to_purchase |= order
             elif vals:
                 order.message_post(body=_(
-                    "Approval recorded. This order still needs Level 2 approval (Purchase Director)."))
+                    "Approved. This order still needs Purchase Director approval."))
         to_purchase.write({'state': 'purchase', 'date_approve': fields.Datetime.now()})
         to_purchase.filtered(lambda p: p.lock_confirmed_po == 'lock').write({'locked': True})
         return {}
@@ -744,7 +779,7 @@ class PurchaseOrder(models.Model):
                 raise UserError(error_msg)
             order.order_line._validate_analytic_distribution()
             order.button_approve()
-            if order.state != 'purchaapproval_level_requiredse':
+            if order.state != 'purchase':
                 order.write({'state': 'to approve'})
         return True
 
@@ -1362,7 +1397,7 @@ class PurchaseOrder(models.Model):
         return self.get_portal_url(query_string='&%s' % update_param)
 
     def _get_required_approval_level(self):
-        """0 = no approval, 1 = Purchase Administrator, 2 = Administrator then Purchase Director."""
+        """0 = no approval, 1 = Purchase Manager, 2 = Purchase Manager then Purchase Director."""
         self.ensure_one()
         company = self.company_id
         if company.po_double_validation != 'two_step':
@@ -1393,7 +1428,7 @@ class PurchaseOrder(models.Model):
         if not required:
             return True
         user = self.env.user
-        level1_ok = bool(self.level1_approver_id) or user.has_group('purchase.group_purchase_manager')
+        level1_ok = bool(self.level1_approver_id) or user.has_group('purchase.group_purchase_approval_manager')
         level2_ok = bool(self.level2_approver_id) or user.has_group('purchase.group_purchase_director')
         return level1_ok and (required < 2 or level2_ok)
 

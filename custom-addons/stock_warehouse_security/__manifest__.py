@@ -1,5 +1,5 @@
 {
-    'name': 'Warehouse Access Restriction',
+    'name': 'Warehouse Access Security',
     'version': '20.0.1.0.0',
     'author': 'Burki Technologies',
     'license': 'LGPL-3',

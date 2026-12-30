@@ -15,6 +15,8 @@ class ResConfigSettings(models.TransientModel):
     po_double_validation_amount_level2 = fields.Monetary(
         related='company_id.po_double_validation_amount_level2',
         string="Level 2 Minimum Amount", currency_field='company_currency_id', readonly=False)
+    po_admin_approve_level1 = fields.Boolean(related='company_id.po_admin_approve_level1', readonly=False)
+    po_admin_approve_level2 = fields.Boolean(related='company_id.po_admin_approve_level2', readonly=False)
     company_currency_id = fields.Many2one('res.currency', related='company_id.currency_id', string="Company Currency", readonly=True)
     group_warning_purchase = fields.Boolean("Purchase Warnings", implied_group='purchase.group_warning_purchase')
     module_account_3way_match = fields.Boolean("3-way matching: purchases, receptions and bills")

@@ -1,0 +1,47 @@
+<odoo>
+    <record id="view_stock_inventory_report_wizard_form" model="ir.ui.view">
+        <field name="name">stock.inventory.report.wizard.form</field>
+        <field name="model">stock.inventory.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Stock Inventory Report">
+                <group>
+                    <group>
+                        <field name="company_id" readonly="1"/>
+                        <field name="warehouse_id"
+                               options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                    <group>
+                        <field name="category_id"
+                               options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_print_pdf"
+                            string="Print PDF"
+                            type="object"
+                            class="btn-primary"/>
+                    <button name="action_export_xlsx"
+                            string="Export Excel"
+                            type="object"
+                            class="btn-secondary"/>
+                    <button string="Cancel" special="cancel" class="btn-link"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_stock_inventory_report_wizard" model="ir.actions.act_window">
+        <field name="name">Stock Inventory Report</field>
+        <field name="res_model">stock.inventory.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_stock_inventory_report_wizard_form"/>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_stock_inventory_report_wizard"
+              name="Stock Inventory Report"
+              parent="stock.menu_stock_root"
+              action="action_stock_inventory_report_wizard"
+              sequence="90"
+              groups="stock.group_stock_user"/>
+</odoo>

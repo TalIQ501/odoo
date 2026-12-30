@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+access_report_product_analysis_stock,report.product.analysis stock,report.product.analysis,stock.group_stock_manager,r,
+access_report_product_analysis_sale,report.product.analysis sale,report.product.analysis,sales_team.group_sale_manager,r,
+access_report_product_analysis_purchase,report.product.analysis purchase,report.product.analysis,purchase.group_purchase_manager,r,
+report_product_analysis_company_rule,report.product.analysis multi-company,report.product.analysis,,r,"[('company_id', 'in', company_ids)]"

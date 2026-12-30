@@ -43,6 +43,9 @@ class ResCompany(models.Model):
         string='Level 2 Approval Amount', default=0, currency_field='currency_id',
         help="Orders at or above this amount also need approval from a Purchase Director. 0 disables level 2.")
 
+    po_admin_approve_level1 = fields.Boolean("Administrators approve Level 1", default=True)
+    po_admin_approve_level2 = fields.Boolean("Administrators approve Level 2", default=True)
+
     def _get_accrual_candidate_lines(self, date=False):
         candidates = super()._get_accrual_candidate_lines(date=date)
         extra_domain = Domain([
