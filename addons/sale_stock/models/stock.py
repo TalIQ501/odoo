@@ -277,6 +277,16 @@ class StockPicking(models.Model):
     customer_ref_type = fields.Selection(
         related="sale_id.customer_ref_type", store=True, readonly=True)
 
+    delivery_priority_color = fields.Integer(compute='_compute_delivery_priority_color')
+
+    @api.depends('delivery_priority')
+    def _compute_delivery_priority_color(self):
+        keys = self.env['sale.order']._fields['delivery_priority'].get_values(self.env)
+        colors = [10, 4, 2, 1]  # low to high: green, blue, orange, red
+        for picking in self:
+            value = picking.delivery_priority
+            picking.delivery_priority_color = colors[min(keys.index(value), 3)] if value else 0
+
     @api.depends('reference_ids.sale_ids', 'move_ids.sale_line_id.order_id')
     def _compute_sale_id(self):
         for picking in self:

@@ -1,0 +1,6 @@
+<odoo noupdate="1">
+    <record id="group_all_warehouses" model="res.groups">
+        <field name="name">All Warehouses</field>
+        <field name="user_ids" eval="[Command.link(ref('base.user_admin'))]"/>
+    </record>
+</odoo>

@@ -923,9 +923,18 @@ class StockPicking(models.Model):
         }
 
     def action_create_gate_pass(self):
-        for picking in self.filtered(lambda p: not p.gate_pass_id):
-            picking.gate_pass_id = self.env['stock.gate.pass'].create(
-                {'company_id': picking.company_id.id})
+        self.ensure_one()
+        if not self.gate_pass_id:
+            self.gate_pass_id = self.env['stock.gate.pass'].create(
+                {'company_id': self.company_id.id})
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env._('Gate Pass'),
+            'res_model': 'stock.gate.pass',
+            'res_id': self.gate_pass_id.id,
+            'views': [(False, 'form')],
+            'target': 'new',
+        }
 
     def action_next_transfer(self):
         next_transfers = self._get_next_transfers()

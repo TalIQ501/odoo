@@ -48,6 +48,7 @@
     <record id="view_picking_gate_pass_popup" model="ir.ui.view">
         <field name="name">stock.picking.gate.pass.popup</field>
         <field name="model">stock.picking</field>
+        <field name="priority" eval="1000"/>
         <field name="arch" type="xml">
             <list string="Deliveries &amp; Gate Passes" create="0" delete="0" edit="0">
                 <field name="name"/>
