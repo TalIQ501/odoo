@@ -9,6 +9,7 @@
         'security/ir.access.csv',
         'wizard/stock_report_wizard_views.xml',
         'report/stock_report_templates.xml',
+        "views/menu_views.xml",
     ],
     "installable": True,
     "application": False,

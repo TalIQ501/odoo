@@ -37,11 +37,4 @@
         <field name="view_id" ref="view_stock_inventory_report_wizard_form"/>
         <field name="target">new</field>
     </record>
-
-    <menuitem id="menu_stock_inventory_report_wizard"
-              name="Stock Inventory Report"
-              parent="stock.menu_stock_root"
-              action="action_stock_inventory_report_wizard"
-              sequence="90"
-              groups="stock.group_stock_user"/>
 </odoo>
