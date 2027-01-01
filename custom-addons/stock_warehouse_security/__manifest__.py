@@ -5,7 +5,8 @@
     'license': 'LGPL-3',
     'depends': ['stock'],
     'data': [
+        'security/groups.xml',
         'security/ir.access.csv', 
-        'views/res_users_views.xml'
+        'views/res_users_views.xml',
     ],
 }
